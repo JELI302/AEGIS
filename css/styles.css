@@ -1,0 +1,99 @@
+/* AEGIS Command Center Custom Styles + Offline Fallback Layout */
+:root {
+  --bg-space: #050a14;
+  --bg-panel: #0b1424;
+  --bg-card: #101d33;
+  --border-glow: rgba(34, 211, 238, 0.25);
+  --cyan: #22d3ee;
+  --amber: #f59e0b;
+  --red: #ef4444;
+  --emerald: #10b981;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--bg-space);
+  background-image:
+    radial-gradient(circle at 15% 15%, rgba(34, 211, 238, 0.06), transparent 40%),
+    radial-gradient(circle at 85% 80%, rgba(245, 158, 11, 0.05), transparent 45%),
+    linear-gradient(rgba(34, 211, 238, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+  color: #e2e8f0;
+  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  margin: 0;
+}
+
+.cmd-card {
+  background: linear-gradient(180deg, rgba(16, 29, 51, 0.92), rgba(10, 19, 36, 0.96));
+  border: 1px solid rgba(51, 65, 85, 0.8);
+  border-radius: 0.75rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.cmd-card-glow {
+  border-color: rgba(34, 211, 238, 0.35);
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.08);
+}
+
+.nav-item-active {
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.2), rgba(34, 211, 238, 0.03));
+  border-left: 3px solid #22d3ee;
+  color: #67e8f9;
+  font-weight: 600;
+}
+
+.rescue-pulse {
+  animation: rescuePulse 1.4s infinite ease-in-out;
+}
+
+@keyframes rescuePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+  50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: #070e1b; }
+::-webkit-scrollbar-thumb { background: #1e3250; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #2d4c78; }
+
+/* Leaflet dark tweaks */
+.leaflet-container {
+  background: #060d19 !important;
+  font-family: inherit;
+}
+.leaflet-popup-content-wrapper, .leaflet-popup-tip {
+  background: #0d182b !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+}
+
+/* Print / SITREP PDF Export */
+@media print {
+  #app-shell {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only, #sitrep-printable {
+    display: block !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  #sitrep-printable * {
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+}

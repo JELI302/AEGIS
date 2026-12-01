@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#060b14" />
+  <title>AEGIS – Agentic AI-Powered Disaster Assessment & Response System</title>
+  <link rel="manifest" href="manifest.json" />
+
+  <!-- Tailwind CSS (CDN with offline CSS fallback in css/styles.css) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              space: { 950: '#040810', 900: '#070e1b', 800: '#0d182b', 700: '#15253f' },
+              isro: { cyan: '#22d3ee', amber: '#f59e0b', orange: '#fb923c', red: '#ef4444', emerald: '#10b981' }
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" crossorigin=""></script>
+
+  <!-- TensorFlow.js + COCO-SSD (async so app boots instantly even offline) -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js" async crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js" async crossorigin=""></script>
+
+  <!-- Optional user env override -->
+  <script src="env.js" defer></script>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="bg-[#050a14] text-slate-100 antialiased selection:bg-cyan-500/30">
+  <div id="app-shell" class="h-screen overflow-hidden flex flex-col">
+    <!-- Top Command Header -->
+    <header class="shrink-0 z-40 border-b border-cyan-500/20 bg-[#070e1c]/95 backdrop-blur px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 no-print">
+      <div class="flex items-center gap-3">
+        <button id="mobile-menu-btn" class="lg:hidden p-2 rounded border border-slate-700 hover:border-cyan-400 text-slate-300" aria-label="Toggle Navigation">
+          ☰
+        </button>
+        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500/20 to-amber-500/20 border border-cyan-400/40 flex items-center justify-center relative">
+          <svg viewBox="0 0 36 36" class="w-7 h-7 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="18" cy="18" r="13" stroke-dasharray="4 2" />
+            <path d="M18 5 L25 27 L18 22 L11 27 Z" fill="rgba(34,211,238,0.2)" />
+            <circle cx="18" cy="14" r="2" fill="#f59e0b" stroke="none" />
+          </svg>
+          <span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm sm:text-base font-bold tracking-wider text-white">
+              AEGIS <span class="text-cyan-400 font-normal hidden sm:inline">– Agentic AI-Powered Disaster Assessment &amp; Response System</span>
+            </h1>
+            <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              PromptWars × TechSpark
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            ISRO DMSP &amp; Earth Observation Telemetry • Adyar / Chennai Flood Sector • <span id="mission-clock" class="font-mono text-cyan-300">--:--:-- UTC</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <span id="demo-mode-badge" class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+          ● Demo Mode (Mock AI + Live Math)
+        </span>
+        <span id="gnss-status-badge" class="hidden px-2.5 py-1 rounded-full text-xs font-semibold bg-red-500/20 text-red-300 border border-red-500/40 animate-pulse">
+          ⚠ GNSS Degraded Mode
+        </span>
+        <button id="online-status-btn" class="px-2.5 py-1 rounded-full text-xs font-medium border flex items-center gap-1.5 bg-emerald-500/15 text-emerald-300 border-emerald-500/30" title="Click to simulate Online/Offline toggle">
+          <span id="online-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="online-label">Online</span>
+          <span id="sync-queue-badge" class="hidden ml-1 px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-200 text-[10px]">0 queued</span>
+        </button>
+        <button id="btn-api-key" class="px-2.5 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200">
+          🔑 Gemini Key
+        </button>
+        <button id="btn-glossary" class="px-2.5 py-1 rounded text-xs bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/40 text-cyan-200">
+          📖 Glossary
+        </button>
+      </div>
+    </header>
+
+    <!-- Transparency Banner: Live Computed vs Simulated -->
+    <div class="bg-[#0a1324] border-b border-slate-800 px-4 py-1.5 text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-2 no-print">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <strong class="text-emerald-300">Computed Live:</strong> Pinhole + Ray-Ground Georeferencing, Error Ellipses, GCP Calibration, Haversine RMSE, Prioritization, Optimizer, GeoJSON/CSV Exports
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <strong class="text-amber-300">Simulated / Demo:</strong> Edge Hardware Benchmarks (FPS/Latency/RAM), Synthetic UAV/SAR Feed &amp; Fallback Agent Reasoning (when no Gemini key)
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="quick-load-demo" class="text-cyan-300 hover:text-cyan-200 underline">Reload Demo Flood Scenario</button>
+        <span>•</span>
+        <button id="quick-run-agents" class="text-amber-300 hover:text-amber-200 underline">Run 12-Agent Pipeline</button>
+      </div>
+    </div>
+
+    <!-- Main Body -->
+    <div class="flex-1 flex min-h-0 relative overflow-hidden">
+      <!-- Sidebar Navigation -->
+      <aside id="sidebar" class="absolute lg:static inset-y-0 left-0 z-30 w-64 h-full bg-[#070e1c] border-r border-slate-800/90 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col min-h-0 no-print">
+        <div class="shrink-0 px-3 py-2 border-b border-slate-800 flex items-center justify-between bg-[#081020]">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Navigation (15)</span>
+          <button id="btn-sidebar-top" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] text-cyan-300" title="Scroll to 1st option (01 Dashboard)">▲ 1st</button>
+        </div>
+        <nav id="sidebar-nav" class="flex-1 overflow-y-auto p-3 space-y-1 scroll-smooth" aria-label="Main Navigation"></nav>
+        <div class="shrink-0 p-3 border-t border-slate-800 text-[11px] text-slate-400 space-y-1">
+          <div class="flex justify-between"><span>Target Error</span><span class="text-emerald-400 font-mono">≤ 10.0 m</span></div>
+          <div class="flex justify-between"><span>Model</span><span class="text-cyan-300 font-mono">gemini-2.5-flash</span></div>
+          <div class="flex justify-between"><span>Mission Area</span><span class="text-slate-200">Chennai / Adyar</span></div>
+        </div>
+      </aside>
+
+      <!-- Main Tab Viewport -->
+      <main id="main-content" class="flex-1 h-full p-4 md:p-6 overflow-y-auto scroll-smooth max-w-full">
+        <!-- Active tab renders here -->
+      </main>
+    </div>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800 bg-[#060b14] px-4 py-2.5 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2 no-print">
+      <span>Aligned with ISRO Disaster Management Support Programme &amp; Earth Observation missions</span>
+      <span class="font-mono text-[11px] text-slate-500">AEGIS v1.0 • Multi-Agent Geo-AI Command Center • PWA Offline-Ready</span>
+    </footer>
+  </div>
+
+  <!-- Glossary Drawer -->
+  <div id="glossary-drawer" class="fixed inset-0 z-50 hidden no-print" role="dialog" aria-modal="true" aria-label="AEGIS Technical Glossary">
+    <div id="glossary-backdrop" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+    <div class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-[#0a1324] border-l border-cyan-500/30 p-5 overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <h2 class="text-lg font-bold text-cyan-300">AEGIS Technical Glossary</h2>
+        <button id="close-glossary" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm">✕ Close</button>
+      </div>
+      <div id="glossary-content" class="space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- Gemini API Key Modal -->
+  <div id="api-key-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+    <div id="api-modal-backdrop" class="absolute inset-0 bg-black/75 backdrop-blur-sm"></div>
+    <div class="relative w-full max-w-md bg-[#0c1629] border border-cyan-500/30 rounded-xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Gemini API Configuration</h3>
+        <button id="close-api-modal" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        AEGIS reads <code class="text-cyan-300">GEMINI_API_KEY</code> from environment config (<code class="text-cyan-300">env.js</code> / <code class="text-cyan-300">window.AEGIS_ENV</code>) or browser storage. Without a key, all 12 agents and multimodal analyzers automatically run with realistic Chennai flood mock reasoning so the prototype works immediately offline.
+      </p>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1" for="gemini-key-input">Gemini API Key (gemini-2.5-flash)</label>
+        <input id="gemini-key-input" type="password" placeholder="AIza..." class="w-full px-3 py-2 rounded bg-slate-900 border border-slate-700 text-sm text-white focus:border-cyan-400 outline-none" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="clear-api-key" class="px-3 py-1.5 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-300">Use Mock Mode</button>
+        <button id="save-api-key" class="px-3 py-1.5 rounded text-xs bg-cyan-600 hover:bg-cyan-500 text-white font-semibold">Save Key</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Explainability Replay Modal -->
+  <div id="replay-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+    <div id="replay-backdrop" class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
+    <div id="replay-modal-body" class="relative w-full max-w-3xl bg-[#0b1426] border border-cyan-500/40 rounded-xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm no-print"></div>
+
+  <!-- Core Scripts (classic defer so file:// and http:// both work immediately) -->
+  <script src="js/demo-data.js" defer></script>
+  <script src="js/geo-math.js" defer></script>
+  <script src="js/state.js" defer></script>
+  <script src="js/gemini-client.js" defer></script>
+  <script src="js/charts.js" defer></script>
+  <script src="js/video-analytics.js" defer></script>
+  <script src="js/map-engine.js" defer></script>
+  <script src="js/agents.js" defer></script>
+  <script src="js/tabs-core.js" defer></script>
+  <script src="js/tabs-ops.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
